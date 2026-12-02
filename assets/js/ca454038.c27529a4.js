@@ -1,0 +1,1 @@
+"use strict";(self.webpackChunkmic_doc=self.webpackChunkmic_doc||[]).push([["7088"],{34228(a){a.exports=JSON.parse('{"tags":[{"label":"autograder","permalink":"/mic-docs/infra/tags/autograder","count":1},{"label":"ferramentas","permalink":"/mic-docs/infra/tags/ferramentas","count":1},{"label":"ci","permalink":"/mic-docs/infra/tags/ci","count":1}]}')}}]);
