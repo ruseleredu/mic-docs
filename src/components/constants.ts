@@ -48,7 +48,7 @@ export const PRESETS_IOT: Record<string, GenIotOpcoes> = {
     lab08: { docs: true, semGitea: true, semMicrobin: true, semFuxa: true, semNtfy: true, captura: true },
     lab09: { docs: true, semGitea: true, semMicrobin: true, semFuxa: true, semNtfy: true, captura: true },
     lab10: { docs: true, semGitea: true, semMicrobin: true, semFuxa: true, semNtfy: true, captura: true },
-    projeto: {},
+    projeto: { docs: true, semGitea: true, semMicrobin: true, semFuxa: true, semNtfy: true, captura: true },
 };
 
 /* ------------------------------------------------------------------ */
@@ -87,5 +87,5 @@ export const PRESETS_SCADA: Record<string, ScadaOpcoes> = {
     lab08: { semGitea: true, semMicrobin: true, semFuxa: true, semNtfy: true },
     lab09: { semGitea: true, semMicrobin: true, semFuxa: true, semNtfy: true },
     lab10: { semGitea: true, semMicrobin: true, semFuxa: true, semNtfy: true },
-    projeto: {},
+    projeto: { semGitea: true, semMicrobin: true, semFuxa: true, semNtfy: true },
 };
