@@ -58,7 +58,7 @@ O script reconhece estas props:
 | `pontos` / `points` | `pontos={20}`                          | Pontos da tarefa. Se ausente, usa `--default-points` (10). |
 | `n`                 | `n={5}`                                | Força o número exibido no token.                           |
 | `prefix`            | `prefix="E"`                           | Prefixo do token (padrão `T`).                             |
-| `files`             | `files="src/main.cpp include/botao.h"` | Arquivos envolvidos; o primeiro vira sugestão nos checks.  |
+| `files`             | `files="src/main.cpp include/botao.h"` | Arquivos ou pastas da tarefa; cada um vira um check.       |
 
 Valores podem vir entre aspas duplas, simples ou chaves (`task={"..."}`). O parser respeita aspas e
 chaves, então uma string de tarefa pode conter `>` ou `/>` sem quebrar a extração.
@@ -200,6 +200,20 @@ Troque o `r"\S"` por padrões que verifiquem o conteúdo, acrescente checks se p
 | `nao_contem` | `arquivo`, `padrao`, `desc` | O arquivo existe e a regex **não** é encontrada.  |
 | `compila`    | `desc`                      | `pio run -d <checkout>` retorna 0.                |
 
+### Pastas no `files`
+
+O `arquivo` de um check também pode ser uma **pasta** (por exemplo, `files="docker"`). Nesse caso, a
+regex é procurada no texto de todos os arquivos dentro dela, recursivamente e sem a `.git`. Assim, o
+`r"\S"` gerado passa a significar "a pasta existe e tem algum arquivo não vazio". Um `contem` com
+`r"FROM\s+\w+"` em `docker` passa se qualquer arquivo da pasta tiver uma linha `FROM`.
+
+:::note[Arquivos binários e erros]
+Imagens e outros binários são lidos como texto (bytes inválidos são substituídos), então `r"\S"` serve
+para exigir que um `.png` exista e não esteja vazio. Um arquivo que não pode ser lido conta como
+inexistente. Se um check der erro (por exemplo, uma regex inválida), só aquele check fica como `[ ]`; o
+erro aparece no progresso e a correção continua.
+:::
+
 Exemplo completo de uma tarefa:
 
 ```python
@@ -241,16 +255,43 @@ Situações possíveis no boletim:
 
 A nota final é normalizada para **0 a 10**.
 
+### O boletim
+
+O boletim (`GRADE.md`) traz a nota, os links do repositório e uma tabela com uma linha por tarefa. A
+coluna **Itens de verificação** lista cada check com `[x]` (passou) ou `[ ]` (não passou), separados por
+`<br />`. O nome do arquivo de cada check aparece entre crases, e o SHA do commit avaliado é um link
+para o commit:
+
+```md title="GRADE.md"
+# Boletim — lab06-grupo-j
+
+Repositorio: [lab06-grupo-j](https://github.com/ORG/lab06-grupo-j) · [commits](https://github.com/ORG/lab06-grupo-j/commits)
+
+**Nota: 4.1 / 10** (41.0 de 100 pontos)
+
+| Tarefa                                      | Situação                                                                                                    | Itens de verificação                                                                                                                                                                              | Pontos    |
+| :------------------------------------------ | :---------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :-------- |
+| **T1 — Hello Docker!**                      | :x: sem commit                                                                                              | —                                                                                                                                                                                                 | 0 / 0     |
+| **T2 — Circuito e dependencias do SSD1306** | **OK** [`a87d7d0`](https://github.com/ORG/lab06-grupo-j/commit/a87d7d0…) "T2: Circuito e dependencias do S" | `[x]` `platformio.ini` existe e nao esta vazio<br />`[x]` `diagram.json` existe e nao esta vazio<br />`[x]` projeto compila                                                                       | 10.0 / 10 |
+| **T3 — Tela local no OLED**                 | **PARCIAL** [`2e307d1`](https://github.com/ORG/lab06-grupo-j/commit/2e307d1…) "T3: Tela local no OLED"      | `[x]` `src/main.cpp` existe e nao esta vazio<br />`[ ]` `evidencias/t3-serial.txt` existe e nao esta vazio<br />`[ ]` `evidencias/t3-oled.png` existe e nao esta vazio<br />`[x]` projeto compila | 10.0 / 20 |
+```
+
+A mensagem do commit aparece cortada em 32 caracteres; `|` e crases dela são trocados por `/` e `'`
+para não quebrar a tabela. Sem `REPO_URL` (veja abaixo), a linha "Repositorio" some e o SHA aparece sem
+link.
+
 ### Executando
 
 ```bash
-REPO_DIR=/caminho/do/repo-do-grupo STUDENT="ORG/lab03-grupo-a" python autograde/lab03-grade.py
+REPO_DIR=/caminho/do/repo-do-grupo STUDENT="ORG/lab03-grupo-a" \
+  REPO_URL=https://github.com/ORG/lab03-grupo-a python autograde/lab03-grade.py
 ```
 
-| Variável   | Padrão  | Descrição                                                        |
-| ---------- | ------- | ---------------------------------------------------------------- |
-| `REPO_DIR` | `.`     | Repositório do grupo já clonado (precisa do histórico completo). |
-| `STUDENT`  | `grupo` | Identificação; só o trecho após a última `/` aparece no boletim. |
+| Variável   | Padrão                                           | Descrição                                                                        |
+| ---------- | ------------------------------------------------ | -------------------------------------------------------------------------------- |
+| `REPO_DIR` | `.`                                              | Repositório do grupo já clonado (precisa do histórico completo).                 |
+| `STUDENT`  | `grupo`                                          | Identificação; só o trecho após a última `/` aparece no boletim.                 |
+| `REPO_URL` | `GITHUB_SERVER_URL/GITHUB_REPOSITORY`, se houver | URL do repositório, usada nos links do boletim. O `--corrigir` preenche sozinho. |
 
 Saídas geradas no diretório atual:
 
@@ -258,7 +299,7 @@ Saídas geradas no diretório atual:
 - `nota.csv`: linha `grupo,nota,total,total_max`.
 - No GitHub Actions: o boletim vai para o _job summary_ e `nota` é exportada em `GITHUB_OUTPUT`.
 
-:::caution Clone com histórico
+:::caution[Clone com histórico]
 Em CI, use `fetch-depth: 0` no `actions/checkout`. Com clone raso, os commits das tarefas antigas não
 aparecem e o grupo leva `sem commit`.
 :::
@@ -359,6 +400,10 @@ Com `--corrigir DONO`, o script corrige **todos os grupos de um lab** de uma vez
 7. Grava o consolidado em `_autograde/<lab>/notas.csv` e `_autograde/<lab>/RESUMO.md`, que também vai
    para o _job summary_ se rodar no GitHub Actions.
 
+No `RESUMO.md`, cada linha tem o nome do repositório com link, o **HEAD** avaliado (link para o commit e
+para a lista de commits), a nota, os pontos e a situação, com o link do boletim publicado quando houver.
+O `notas.csv` tem as colunas `repo,nota,total,total_max,status,link,repo_url,head`.
+
 ```bash
 python scripts/shared/gen_grade.py --corrigir MINHA-ORG --lab 3
 ```
@@ -399,9 +444,11 @@ Enquanto roda, o script mostra cada passo: o clone, o commit encontrado para cad
 
 Use `--quieto` para ver só a nota de cada grupo.
 
-:::tip[Rubricas criadas antes do progresso por tarefa]
-O progresso vem do motor do `grade.py`. Uma rubrica gerada por uma versão anterior do script não mostra
-esses passos, e o script avisa. Para trocar só o motor, mantendo `TAREFAS` e os seus checks:
+:::tip[Rubricas com motor antigo]
+O progresso, o boletim com **Itens de verificação** e links, e o suporte a pastas no `files` vêm do
+motor do `grade.py` (versão 4, marcada por `MOTOR_VERSAO` no arquivo). Uma rubrica gerada por uma versão
+anterior do script continua funcionando, mas sem esses recursos, e o script avisa. Para trocar só o
+motor, mantendo `TAREFAS` e os seus checks:
 
 ```bash
 python scripts/shared/gen_grade.py --lab 4 --atualizar-motor                       # só atualiza
@@ -475,8 +522,9 @@ Para GitHub Enterprise, defina `GITHUB_API_URL` e `GITHUB_SERVER_URL`.
 ### Página geral de notas (rascunho MDX)
 
 Toda execução de `--corrigir` também gera um MDX do Docusaurus que junta o `RESUMO.md`, como título
-principal (`#`), com o `GRADE.md` de cada grupo, como seções (`##`). Grupos que falharam aparecem com
-o erro num bloco `:::danger`.
+principal (`#`), com o `GRADE.md` de cada grupo, como seções (`##`). Cada seção começa com os links
+do repositório, da lista de commits e, se publicado, do boletim. Grupos que falharam aparecem com esses
+mesmos links e o erro num bloco `:::danger`.
 
 ```bash
 python scripts/shared/gen_grade.py --corrigir ELT73A-S22-2026-2 --lab 3 \
@@ -486,8 +534,9 @@ python scripts/shared/gen_grade.py --corrigir ELT73A-S22-2026-2 --lab 3 \
 A página sai com `draft: true` no frontmatter: ela aparece em `npm start`, mas **não entra no build de
 produção**. Para publicar, revise as notas e remova a linha `draft: true`.
 
-Caracteres que o MDX interpretaria como JSX (`{`, `}` e `<`) são escapados. Isso importa porque as
-mensagens de commit dos alunos aparecem nos boletins e, sem o escape, quebrariam o build do site.
+Caracteres que o MDX interpretaria como JSX (`{`, `}` e `<`) são escapados fora de `código inline`.
+Isso importa porque as mensagens de commit dos alunos aparecem nos boletins e, sem o escape, quebrariam
+o build do site. A única exceção é o `<br />` que separa os itens de verificação, que é mantido.
 
 O código de saída é `0` se todos os grupos foram corrigidos e publicados, `1` se algum falhou (clone,
 correção ou publicação) e `2` para problemas de configuração (lab não inferido, `grade.py` ilegível,
@@ -512,7 +561,11 @@ python scripts/shared/gen_grade.py --lab 3 --check
 python scripts/shared/gen_grade.py --lab 3 --check --strict
 
 # corrigir um grupo manualmente
-REPO_DIR=../lab03-grupo-a STUDENT="ORG/lab03-grupo-a" python autograde/lab03-grade.py
+REPO_DIR=../lab03-grupo-a STUDENT="ORG/lab03-grupo-a" REPO_URL=https://github.com/ORG/lab03-grupo-a \
+  python autograde/lab03-grade.py
+
+# trocar o motor de uma rubrica antiga (mantem TAREFAS e os checks)
+python scripts/shared/gen_grade.py --lab 3 --atualizar-motor
 
 # corrigir todos os grupos do lab e publicar o boletim em cada repo
 python scripts/shared/gen_grade.py --corrigir MINHA-ORG --lab 3
