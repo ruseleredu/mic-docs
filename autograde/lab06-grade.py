@@ -10,11 +10,16 @@ Variaveis de ambiente:
 """
 import os, re, subprocess, tempfile, shutil, pathlib, sys, time
 
-MOTOR_VERSAO = 2  # >= 2: reporta o progresso de cada tarefa/check no stderr
+MOTOR_VERSAO = 4  # >= 2: reporta o progresso de cada tarefa/check no stderr
 
 REPO = os.environ.get("REPO_DIR", ".")
 STUDENT = os.environ.get("STUDENT", "grupo")
 GROUP = STUDENT.rsplit("/", 1)[-1]
+# URL do repo, para os links de commit no boletim (o gen_grade.py passa REPO_URL;
+# no GitHub Actions cai em GITHUB_SERVER_URL/GITHUB_REPOSITORY)
+REPO_URL = (os.environ.get("REPO_URL") or (
+    os.environ.get("GITHUB_SERVER_URL", "https://github.com").rstrip("/") + "/" + os.environ["GITHUB_REPOSITORY"]
+    if os.environ.get("GITHUB_REPOSITORY") else "")).rstrip("/")
 
 # =====================================================================
 # Rubrica gerada automaticamente. Ajuste os `checks` conforme necessario.
@@ -111,10 +116,19 @@ def commit_da_tarefa(token):
 
 
 def ler(arquivo, base):
+    """Texto do arquivo. Se `arquivo` for uma PASTA, junta o texto de todos os arquivos
+    dentro dela (recursivo), entao o padrao "existe e nao esta vazio" = pasta com algum arquivo nao vazio.
+    Devolve None se nao existir ou nao puder ser lido (no Windows, abrir uma pasta
+    como arquivo da PermissionError em vez de IsADirectoryError)."""
     p = pathlib.Path(base) / arquivo
     try:
+        if p.is_dir():
+            partes = [f.read_text(encoding="utf-8", errors="replace")
+                      for f in sorted(p.rglob("*"))
+                      if f.is_file() and ".git" not in f.relative_to(p).parts]
+            return "\n".join(partes)
         return p.read_text(encoding="utf-8", errors="replace")
-    except FileNotFoundError:
+    except OSError:
         return None
 
 
@@ -136,6 +150,25 @@ def log(msg=""):
     print(msg, file=sys.stderr, flush=True)
 
 
+def cel(texto):
+    """Texto seguro para uma celula de tabela markdown."""
+    return str(texto).replace("|", "/").replace("`", "'").replace("\n", " ")
+
+
+def commit_md(sha):
+    curto = f"`{sha[:7]}`"
+    return f"[{curto}]({REPO_URL}/commit/{sha})" if REPO_URL else curto
+
+
+def item_md(chk, ok):
+    """`[x]` `src/main.cpp` existe e nao esta vazio"""
+    desc = cel(chk.get("desc", chk["tipo"]))
+    arq = chk.get("arquivo")
+    if arq and arq in desc:
+        desc = desc.replace(arq, f"`{arq}`", 1)
+    return ("`[x]`" if ok else "`[ ]`") + " " + desc
+
+
 def main():
     linhas, total, total_max = [], 0.0, 0
     for tar in TAREFAS:
@@ -144,19 +177,19 @@ def main():
         sha, subj = commit_da_tarefa(tar["token"])
         if not sha:
             log(f"    sem commit iniciando com '{tar['token']}' -> 0 / {tar['pontos']}")
-            linhas.append(f"| {tar['token']} — {tar['nome']} | :x: sem commit | 0 / {tar['pontos']} |")
+            linhas.append(f"| **{tar['token']} — {cel(tar['nome'])}** | :x: sem commit | — | 0 / {tar['pontos']} |")
             continue
         log(f"    commit {sha[:7]} \"{subj[:60]}\"")
         if not tar["checks"]:
             log(f"    sem checks definidos -> 0 / {tar['pontos']}")
-            linhas.append(f"| {tar['token']} — {tar['nome']} | :warning: sem checks definidos | 0 / {tar['pontos']} |")
+            linhas.append(f"| **{tar['token']} — {cel(tar['nome'])}** | :warning: sem checks definidos {commit_md(sha)} | — | 0 / {tar['pontos']} |")
             continue
         tmp = tempfile.mkdtemp(prefix="wt-")
         add = git(["worktree", "add", "--detach", tmp, sha])
         if add.returncode != 0:
             log(f"    erro no checkout: {add.stderr.strip()[:120]} -> 0 / {tar['pontos']}")
             shutil.rmtree(tmp, ignore_errors=True)
-            linhas.append(f"| {tar['token']} — {tar['nome']} | :x: erro no checkout | 0 / {tar['pontos']} |")
+            linhas.append(f"| **{tar['token']} — {cel(tar['nome'])}** | :x: erro no checkout {commit_md(sha)} | — | 0 / {tar['pontos']} |")
             continue
         try:
             n = len(tar["checks"]); passou = 0; detalhes = []
@@ -164,26 +197,32 @@ def main():
                 if chk["tipo"] == "compila":
                     log("    ... compilando (pio run)")
                 t0 = time.monotonic()
-                ok = roda_check(chk, tmp)
+                try:
+                    ok = roda_check(chk, tmp)
+                except Exception as e:  # um check com problema nao derruba a correcao inteira
+                    ok = False
+                    log(f"    erro no check: {type(e).__name__}: {e}")
                 dt = time.monotonic() - t0
                 passou += 1 if ok else 0
-                detalhes.append(("[x] " if ok else "[ ] ") + chk["desc"])
+                detalhes.append(item_md(chk, ok))
                 log(f"    {'[x]' if ok else '[ ]'} {chk['desc']}" + (f"  ({dt:.0f}s)" if dt >= 1 else ""))
             pts = round(tar["pontos"] * passou / n, 2)
             total += pts
             estado = "OK" if passou == n else ("PARCIAL" if passou else "FALHOU")
             log(f"    -> {estado}  {pts} / {tar['pontos']}")
-            linhas.append(f"| {tar['token']} — {tar['nome']} | **{estado}** `{sha[:7]}` \"{subj[:32].replace('|', '/')}\" | {pts} / {tar['pontos']} |")
-            linhas.append(f"| | {' · '.join(detalhes)} | |")
+            linhas.append(f"| **{tar['token']} — {cel(tar['nome'])}** | **{estado}** {commit_md(sha)} \"{cel(subj[:32])}\" "
+                          f"| {'<br />'.join(detalhes)} | {pts} / {tar['pontos']} |")
         finally:
             git(["worktree", "remove", "--force", tmp])
             shutil.rmtree(tmp, ignore_errors=True)
 
     nota = round(10 * total / total_max, 2) if total_max else 0
     md = "\n".join(
-        [f"# Boletim — {GROUP}", "",
-         f"**Nota: {nota} / 10**  ({total} de {total_max} pontos)", "",
-         "| Tarefa | Situacao | Pontos |", "|---|---|---|"] + linhas) + "\n"
+        [f"# Boletim — {GROUP}", ""]
+        + ([f"Repositorio: [{GROUP}]({REPO_URL}) · [commits]({REPO_URL}/commits)", ""] if REPO_URL else [])
+        + [f"**Nota: {nota} / 10**  ({total} de {total_max} pontos)", "",
+           "| Tarefa | Situação | Itens de verificação | Pontos |",
+           "| :--- | :--- | :--- | :--- |"] + linhas) + "\n"
 
     print(md)
     pathlib.Path("GRADE.md").write_text(md, encoding="utf-8")
