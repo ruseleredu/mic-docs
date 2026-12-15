@@ -292,6 +292,23 @@ REPO_DIR=/caminho/do/repo-do-grupo STUDENT="ORG/lab03-grupo-a" \
 | `REPO_DIR` | `.`                                              | Repositório do grupo já clonado (precisa do histórico completo).                 |
 | `STUDENT`  | `grupo`                                          | Identificação; só o trecho após a última `/` aparece no boletim.                 |
 | `REPO_URL` | `GITHUB_SERVER_URL/GITHUB_REPOSITORY`, se houver | URL do repositório, usada nos links do boletim. O `--corrigir` preenche sozinho. |
+| `TAREFA`   | todas                                            | Corrige só estas tarefas: `T1` ou `T1,T3`. `TASK` é sinônimo.                     |
+
+### Corrigindo uma tarefa específica
+
+Para corrigir só uma tarefa (ou algumas), passe o token em `TAREFA` ou como argumento do `grade.py`:
+
+```bash
+TAREFA=T1 REPO_DIR=../lab03-grupo-a python autograde/lab03-grade.py
+REPO_DIR=../lab03-grupo-a python autograde/lab03-grade.py T1 T3     # equivalente a TAREFA=T1,T3
+REPO_DIR=../lab03-grupo-a python autograde/lab03-grade.py task=T1   # também aceito
+```
+
+- Maiúsculas e minúsculas não importam (`t1` = `T1`), e as tarefas são corrigidas na ordem da rubrica.
+- A nota de 0 a 10 é calculada **só sobre as tarefas selecionadas**, e o boletim ganha a linha
+  "Correcao parcial: somente T1".
+- Um token que não existe na rubrica encerra com código `2` e lista os tokens disponíveis.
+- Exige o motor versão 5. Em rubricas antigas, rode `--atualizar-motor` antes.
 
 Saídas geradas no diretório atual:
 
@@ -444,9 +461,55 @@ Enquanto roda, o script mostra cada passo: o clone, o commit encontrado para cad
 
 Use `--quieto` para ver só a nota de cada grupo.
 
+### Repositórios fora do padrão (`--repo-url`)
+
+Quando um grupo criou o repositório com outro nome (ou em outra organização), passe a URL dele. O
+`--lab` escolhe a rubrica; o nome do repositório não importa:
+
+```bash
+python scripts/shared/gen_grade.py --lab 3 \
+  --repo-url https://github.com/ELT73A-S22-2026-2-E/LAB05---GRUPO-E
+```
+
+- Aceita `https://github.com/DONO/NOME`, `DONO/NOME`, `git@github.com:DONO/NOME.git` e URLs com
+  caminho extra (`.../tree/main`). Com `--corrigir DONO`, basta o `NOME`.
+- Vários repositórios: `--repo-url URL1 URL2` ou separados por vírgula. `--url` é sinônimo.
+- Não precisa de `--corrigir`. Cada repositório é clonado e publicado no **próprio dono** dele.
+- Com só `--repo-url`, **apenas** esses repositórios são corrigidos. Para juntar com os do padrão, use
+  também `--corrigir DONO --grupos ...`:
+
+  ```bash
+  python scripts/shared/gen_grade.py --corrigir ELT73A-S22-2026-2 --lab 3 --grupos a b \
+    --repo-url https://github.com/ELT73A-S22-2026-2-E/LAB05---GRUPO-E
+  ```
+
+- A issue publicada se chama `Autograde — lab03` (o lab da rubrica), mesmo que o repositório se
+  chame `LAB05...`.
+- Se dois repositórios de donos diferentes tiverem o mesmo nome, as pastas locais ganham o dono como
+  prefixo (`DONO__NOME`) para os clones não se misturarem.
+- O host da URL é ignorado: o clone usa `GITHUB_SERVER_URL` (padrão `https://github.com`).
+
+### Corrigindo só uma tarefa em todos os grupos (`--tarefa`)
+
+Útil para conferir uma tarefa recém-entregue ou testar os checks de uma tarefa sem esperar o `compila`
+das outras:
+
+```bash
+python scripts/shared/gen_grade.py --corrigir MINHA-ORG --lab 3 --tarefa T1
+python scripts/shared/gen_grade.py --corrigir MINHA-ORG --lab 3 --tarefa T1 T3 --grupos a b
+```
+
+- `--tarefas` e `--task` são sinônimos, e `T1,T3` ou `task=T1` também são aceitos.
+- Os tokens são conferidos contra o MDX antes de clonar qualquer repositório.
+- Por padrão, **nada é publicado** (`--publicar nenhum`), porque um boletim parcial substituiria o
+  boletim completo na issue do grupo. Para publicar mesmo assim, use `--publicar issue --forcar`.
+- Os resultados vão para `_autograde/lab03-T1/` (ou `_autograde/lab03-T1-T3/`), sem sobrescrever o
+  consolidado da correção completa. O título do `RESUMO.md` indica as tarefas corrigidas.
+
 :::tip[Rubricas com motor antigo]
-O progresso, o boletim com **Itens de verificação** e links, e o suporte a pastas no `files` vêm do
-motor do `grade.py` (versão 4, marcada por `MOTOR_VERSAO` no arquivo). Uma rubrica gerada por uma versão
+O progresso, o boletim com **Itens de verificação** e links, o suporte a pastas no `files` e a
+correção de uma tarefa específica (`TAREFA`/`--tarefa`) vêm do motor do `grade.py` (versão 5, marcada
+por `MOTOR_VERSAO` no arquivo). Uma rubrica gerada por uma versão
 anterior do script continua funcionando, mas sem esses recursos, e o script avisa. Para trocar só o
 motor, mantendo `TAREFAS` e os seus checks:
 
@@ -510,7 +573,9 @@ Para GitHub Enterprise, defina `GITHUB_API_URL` e `GITHUB_SERVER_URL`.
 | `--grade ARQ`         | `<autograde-dir>/labnn-grade.py` | Rubrica explícita (gerada do MDX se não existir).                                          |
 | `--padrao-repo REGEX` | `{lab}-grupo-[a-z0-9]+`          | Regex do nome do repositório; `{lab}` é substituído.                                       |
 | `--grupos G ...`      | todos                            | Corrige só estes grupos: `--grupos a b` ou `--grupos lab03-grupo-a`. `--repos` é sinônimo. |
-| `--publicar`          | `issue`                          | `issue`, `commit` ou `nenhum`.                                                             |
+| `--repo-url REPO ...` | —                                | Corrige estes repositórios, fora do padrão de nome e de qualquer dono. `--url` é sinônimo. |
+| `--tarefa T ...`      | todas                            | Corrige só estas tarefas: `--tarefa T1` ou `--tarefa T1 T3`. `--task` é sinônimo.          |
+| `--publicar`          | `issue` (`nenhum` com `--tarefa`) | `issue`, `commit` ou `nenhum`.                                                            |
 | `--arquivo-boletim`   | `GRADE.md`                       | Caminho do boletim no repositório (modo `commit`).                                         |
 | `--workdir DIR`       | `_autograde/<lab>`               | Pasta dos clones, boletins e consolidado.                                                  |
 | `--mdx-geral ARQ`     | `<workdir>/<lab>-notas.mdx`      | Rascunho MDX com o resumo e todos os boletins.                                             |
@@ -564,6 +629,10 @@ python scripts/shared/gen_grade.py --lab 3 --check --strict
 REPO_DIR=../lab03-grupo-a STUDENT="ORG/lab03-grupo-a" REPO_URL=https://github.com/ORG/lab03-grupo-a \
   python autograde/lab03-grade.py
 
+# corrigir so uma tarefa (um grupo / todos os grupos, sem publicar)
+TAREFA=T1 REPO_DIR=../lab03-grupo-a python autograde/lab03-grade.py
+python scripts/shared/gen_grade.py --corrigir MINHA-ORG --lab 3 --tarefa T1
+
 # trocar o motor de uma rubrica antiga (mantem TAREFAS e os checks)
 python scripts/shared/gen_grade.py --lab 3 --atualizar-motor
 
@@ -572,4 +641,7 @@ python scripts/shared/gen_grade.py --corrigir MINHA-ORG --lab 3
 python scripts/shared/gen_grade.py --corrigir MINHA-ORG --lab 3 --publicar commit
 python scripts/shared/gen_grade.py --corrigir MINHA-ORG --lab 3 --publicar nenhum
 python scripts/shared/gen_grade.py --corrigir MINHA-ORG --lab 3 --grupos a b
+
+# corrigir um repositorio fora do padrao com a rubrica do lab 3
+python scripts/shared/gen_grade.py --lab 3 --repo-url https://github.com/ORG/LAB05---GRUPO-E
 ```
