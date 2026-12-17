@@ -292,7 +292,7 @@ REPO_DIR=/caminho/do/repo-do-grupo STUDENT="ORG/lab03-grupo-a" \
 | `REPO_DIR` | `.`                                              | Repositório do grupo já clonado (precisa do histórico completo).                 |
 | `STUDENT`  | `grupo`                                          | Identificação; só o trecho após a última `/` aparece no boletim.                 |
 | `REPO_URL` | `GITHUB_SERVER_URL/GITHUB_REPOSITORY`, se houver | URL do repositório, usada nos links do boletim. O `--corrigir` preenche sozinho. |
-| `TAREFA`   | todas                                            | Corrige só estas tarefas: `T1` ou `T1,T3`. `TASK` é sinônimo.                     |
+| `TAREFA`   | todas                                            | Corrige só estas tarefas: `T1` ou `T1,T3`. `TASK` é sinônimo.                    |
 
 ### Corrigindo uma tarefa específica
 
@@ -564,25 +564,25 @@ Para GitHub Enterprise, defina `GITHUB_API_URL` e `GITHUB_SERVER_URL`.
 
 ### Opções da correção em lote
 
-| Opção                 | Padrão                           | Descrição                                                                                  |
-| --------------------- | -------------------------------- | ------------------------------------------------------------------------------------------ |
-| `--corrigir DONO`     | —                                | Organização (ou usuário) dona dos repositórios.                                            |
-| `--lab N`             | inferido do MDX                  | Número do lab: `3`, `03`, `lab3` ou `lab03`.                                               |
-| `--labs-dir DIR`      | `labs`                           | Onde procurar o `LABnn.mdx` quando o MDX não é passado.                                    |
-| `--autograde-dir DIR` | `autograde`                      | Onde fica o `labnn-grade.py`.                                                              |
-| `--grade ARQ`         | `<autograde-dir>/labnn-grade.py` | Rubrica explícita (gerada do MDX se não existir).                                          |
-| `--padrao-repo REGEX` | `{lab}-grupo-[a-z0-9]+`          | Regex do nome do repositório; `{lab}` é substituído.                                       |
-| `--grupos G ...`      | todos                            | Corrige só estes grupos: `--grupos a b` ou `--grupos lab03-grupo-a`. `--repos` é sinônimo. |
-| `--repo-url REPO ...` | —                                | Corrige estes repositórios, fora do padrão de nome e de qualquer dono. `--url` é sinônimo. |
-| `--tarefa T ...`      | todas                            | Corrige só estas tarefas: `--tarefa T1` ou `--tarefa T1 T3`. `--task` é sinônimo.          |
-| `--publicar`          | `issue` (`nenhum` com `--tarefa`) | `issue`, `commit` ou `nenhum`.                                                            |
-| `--arquivo-boletim`   | `GRADE.md`                       | Caminho do boletim no repositório (modo `commit`).                                         |
-| `--workdir DIR`       | `_autograde/<lab>`               | Pasta dos clones, boletins e consolidado.                                                  |
-| `--mdx-geral ARQ`     | `<workdir>/<lab>-notas.mdx`      | Rascunho MDX com o resumo e todos os boletins.                                             |
-| `--timeout S`         | `900`                            | Tempo máximo do `grade.py` por repositório.                                                |
-| `--quieto`            | —                                | Não mostra o progresso por tarefa e check, só a nota de cada grupo.                        |
-| `--atualizar-motor`   | —                                | Troca o motor do `labnn-grade.py` pelo atual, mantendo `TAREFAS` (backup em `.bak`).       |
-| `--forcar`            | —                                | Corrige mesmo com divergências entre MDX e `grade.py`.                                     |
+| Opção                 | Padrão                            | Descrição                                                                                  |
+| --------------------- | --------------------------------- | ------------------------------------------------------------------------------------------ |
+| `--corrigir DONO`     | —                                 | Organização (ou usuário) dona dos repositórios.                                            |
+| `--lab N`             | inferido do MDX                   | Número do lab: `3`, `03`, `lab3` ou `lab03`.                                               |
+| `--labs-dir DIR`      | `labs`                            | Onde procurar o `LABnn.mdx` quando o MDX não é passado.                                    |
+| `--autograde-dir DIR` | `autograde`                       | Onde fica o `labnn-grade.py`.                                                              |
+| `--grade ARQ`         | `<autograde-dir>/labnn-grade.py`  | Rubrica explícita (gerada do MDX se não existir).                                          |
+| `--padrao-repo REGEX` | `{lab}-grupo-[a-z0-9]+`           | Regex do nome do repositório; `{lab}` é substituído.                                       |
+| `--grupos G ...`      | todos                             | Corrige só estes grupos: `--grupos a b` ou `--grupos lab03-grupo-a`. `--repos` é sinônimo. |
+| `--repo-url REPO ...` | —                                 | Corrige estes repositórios, fora do padrão de nome e de qualquer dono. `--url` é sinônimo. |
+| `--tarefa T ...`      | todas                             | Corrige só estas tarefas: `--tarefa T1` ou `--tarefa T1 T3`. `--task` é sinônimo.          |
+| `--publicar`          | `issue` (`nenhum` com `--tarefa`) | `issue`, `commit` ou `nenhum`.                                                             |
+| `--arquivo-boletim`   | `GRADE.md`                        | Caminho do boletim no repositório (modo `commit`).                                         |
+| `--workdir DIR`       | `_autograde/<lab>`                | Pasta dos clones, boletins e consolidado.                                                  |
+| `--mdx-geral ARQ`     | `<workdir>/<lab>-notas.mdx`       | Rascunho MDX com o resumo e todos os boletins.                                             |
+| `--timeout S`         | `900`                             | Tempo máximo do `grade.py` por repositório.                                                |
+| `--quieto`            | —                                 | Não mostra o progresso por tarefa e check, só a nota de cada grupo.                        |
+| `--atualizar-motor`   | —                                 | Troca o motor do `labnn-grade.py` pelo atual, mantendo `TAREFAS` (backup em `.bak`).       |
+| `--forcar`            | —                                 | Corrige mesmo com divergências entre MDX e `grade.py`.                                     |
 
 ### Página geral de notas (rascunho MDX)
 
